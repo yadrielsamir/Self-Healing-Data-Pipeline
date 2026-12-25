@@ -37,3 +37,31 @@ Silver holds one row per valid trip, joined to its zones and the weather for its
 | `refunded` | A charge cancelled by a refund for the same trip and total |
 
 Some odd values are kept on purpose. An empty passenger count and a distance of 0 are common in the source, and the rest of the trip is still usable. Trips with no matching zone or weather are also kept, with those columns empty.
+
+## Inject faults
+This breaks a copy of the raw data on purpose, so detection can be measured. The original files are not changed. List the faults in a JSON file:
+```json
+{
+  "seed": 42,
+  "faults": [
+    {"type": "missing_values", "source": "trips", "column": "fare_amount", "severity": 0.1},
+    {"type": "wrong_units", "source": "weather", "column": "temperature_2m", "severity": 0.5, "gradual": true}
+  ]
+}
+```
+Then make the copy and run the pipeline on it:
+```
+python -m pipeline.faults --config faults.json --out data/experiments/example
+python -m pipeline.run --data data/experiments/example
+```
+
+| Type | Effect |
+|---|---|
+| `missing_values` | Empties the column |
+| `duplicates` | Repeats whole rows, so it takes no column |
+| `wrong_units` | Converts the column to another unit, such as miles to kilometers |
+| `renamed_column` | Adds `_v2` to the column name, always for every row |
+
+Severity is the chance that each row is hit, from 0 to 1. A gradual fault climbs from zero at the start of the month to its full severity at the end. The same seed always picks the same rows. An empty fault list makes a clean copy.
+
+Each copy has a `manifest.json` with every fault, its source, and how many rows it changed. The row numbers are in `affected_rows`, counted from 0 in the original file.
