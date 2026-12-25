@@ -63,3 +63,29 @@ def bronze_trips(spark):
         )
 
     return build
+
+
+@pytest.fixture
+def data(bronze_trips, tmp_path):
+    """Raw files for a full run: three valid trips and one bad one."""
+    raw = tmp_path / "raw"
+    bronze_trips(
+        {},
+        {"PULocationID": 2, "total_amount": 0.1},
+        {"tpep_dropoff_datetime": datetime(2024, 1, 5, 11, 0), "total_amount": 0.2},
+        {"trip_distance": -1.0},
+    ).drop("source_file").coalesce(1).write.parquet(str(raw / "trips"))
+    # Silver reads the month from the file name, which Spark does not let us pick.
+    [part] = (raw / "trips").glob("*.parquet")
+    part.rename(raw / "trips" / "yellow_tripdata_2024-01.parquet")
+
+    (raw / "zones").mkdir()
+    (raw / "zones" / "zones.csv").write_text(
+        "LocationID,Borough,Zone\n1,EWR,Newark Airport\n2,Queens,Jamaica Bay\n"
+    )
+    (raw / "weather").mkdir()
+    (raw / "weather" / "weather.csv").write_text(
+        "time,temperature_2m,precipitation,snowfall,wind_speed_10m\n"
+        "2024-01-05T10:00,2.4,0.1,0.0,9.0\n"
+    )
+    return tmp_path
