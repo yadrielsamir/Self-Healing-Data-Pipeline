@@ -16,6 +16,14 @@ This needs Python 3.11 and Java 17. `pipeline.run` builds bronze, silver, and go
 | `daily_zones` | Day and pickup zone, with trips and revenue |
 | `hourly_demand` | Hour, with trips, revenue, and weather |
 
+## Run it with Airflow
+Airflow runs in Docker and needs the raw data downloaded first.
+```
+docker compose up -d --build
+docker compose exec airflow airflow dags trigger pipeline
+```
+Watch the run at http://localhost:8080. If a task fails, the tasks after it do not run. Each finished task adds its start time, end time, and result to `data/metrics/task_times.jsonl`. Stop Airflow with `docker compose down`, which clears its run history but keeps everything in `data/`.
+
 ## Silver cleaning rules
 Silver holds one row per valid trip, joined to its zones and the weather for its pickup hour. Exact duplicate rows are dropped. Rows that break a rule below go to `trips_rejected` with the reason. If a row breaks several, the first one listed is recorded.
 

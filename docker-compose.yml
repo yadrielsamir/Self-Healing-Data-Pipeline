@@ -1,0 +1,20 @@
+# Local Airflow for development. It has no login, so it only listens on this
+# computer.
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    command: standalone
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    environment:
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
+      PIPELINE_PYTHON: /opt/airflow/venv/bin/python
+      PIPELINE_DATA: /opt/airflow/data
+      PYTHONPATH: /opt/airflow/src
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - ./src:/opt/airflow/src:ro
+      - ${PIPELINE_DATA:-./data}:/opt/airflow/data
