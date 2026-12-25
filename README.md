@@ -1,6 +1,21 @@
 # Self-Healing-Data-Pipeline
 PySpark and Delta Lake pipeline on AWS that detects bad data, traces it to its source, and recovers automatically. Uses fault injection to measure the accuracy, speed, and cloud cost of each step.
 
+## Run the pipeline
+```
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export PYTHONPATH=src
+python -m pipeline.download
+python -m pipeline.run
+```
+This needs Python 3.11 and Java 17. `pipeline.run` builds bronze, silver, and gold in order, and stops if one fails. Tables are saved under `data/`.
+
+| Gold table | One row per |
+|---|---|
+| `daily_zones` | Day and pickup zone, with trips and revenue |
+| `hourly_demand` | Hour, with trips, revenue, and weather |
+
 ## Silver cleaning rules
 Silver holds one row per valid trip, joined to its zones and the weather for its pickup hour. Exact duplicate rows are dropped. Rows that break a rule below go to `trips_rejected` with the reason. If a row breaks several, the first one listed is recorded.
 
