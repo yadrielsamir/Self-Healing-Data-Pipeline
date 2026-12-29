@@ -79,8 +79,31 @@ python -m pipeline.rules --data data/experiments/example
 | `unique` | Any row appears twice |
 | `range` | Too many values are outside the possible range, such as a trip over 200 miles |
 
-Most checks allow no bad rows. The exceptions are quirks of the clean data: five trip columns may be up to 6% empty, and 0.01% of distances, fares, and totals may be out of range. All limits are at the top of `src/pipeline/rules.py`.
+Most checks allow no bad rows. The exceptions are quirks of the clean data: five trip columns may be up to 8% empty, and 0.01% of distances, fares, and totals may be out of range. All limits are at the top of `src/pipeline/rules.py`.
 
-Rules cannot catch a wrong unit when the new values still look possible, such as miles changed to kilometers. They also miss a small rise in empty values within the 6% limit.
+Rules cannot catch a wrong unit when the new values still look possible, such as miles changed to kilometers. They also miss a small rise in empty values within the 8% limit.
 
 Every detection layer adds to one Delta table, `alerts`, inside the data folder. Each row has the run, the time, the layer, the table and column, the check, what was measured, and the limit.
+
+## Detect bad data with statistics
+The second layer compares bronze with a clean baseline month. It catches shifts where each value still looks possible, such as miles recorded as kilometers. Build the baseline once, from a different month than the one being checked:
+```
+python -m pipeline.download --month 2024-02 --out data/baseline/raw
+python -m pipeline.bronze --raw data/baseline/raw --out data/baseline/bronze
+python -m pipeline.statistical --data data/baseline --build
+```
+Then check any data folder:
+```
+python -m pipeline.statistical --data data/experiments/example
+```
+
+| Check | Test | Raises an alert when |
+|---|---|---|
+| `distribution` | Kolmogorov-Smirnov | The gap between a column's two distributions is over 0.03 for trips or 0.2 for weather |
+| `volume` | Mann-Whitney | The usual number of rows per day changes by over 15% for trips or 5% for weather |
+
+The zone table has no dates, so its total number of rows is compared instead, with a limit of 5%. Both tests also need a p-value under 0.01. The p-value is not enough alone, because with millions of rows even harmless changes pass it.
+
+The limits come from comparing clean months. Between January and February 2024, the largest gap was 0.012 for trips and 0.118 for weather. To try other limits, copy `LIMITS` from `src/pipeline/statistical.py` into a JSON file and pass it with `--limits`.
+
+The baseline should be close in time to the data. With February 2024 as the baseline, clean data from December 2023 raises five alerts, because fares and weather really were different.

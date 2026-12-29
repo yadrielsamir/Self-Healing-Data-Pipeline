@@ -36,13 +36,13 @@ COLUMNS = {
 }
 
 # The share of empty values allowed. Columns not listed must have none.
-# These five are empty together in 4.7% of clean trips.
+# These five are empty together in 2.3% to 6.2% of trips in clean months.
 EMPTY_ALLOWED = {
-    "passenger_count": 0.06,
-    "RatecodeID": 0.06,
-    "store_and_fwd_flag": 0.06,
-    "congestion_surcharge": 0.06,
-    "Airport_fee": 0.06,
+    "passenger_count": 0.08,
+    "RatecodeID": 0.08,
+    "store_and_fwd_flag": 0.08,
+    "congestion_surcharge": 0.08,
+    "Airport_fee": 0.08,
 }
 
 # (lowest, highest, share allowed outside). Clean trips have a few extreme
