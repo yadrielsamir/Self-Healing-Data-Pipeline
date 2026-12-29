@@ -65,3 +65,22 @@ python -m pipeline.run --data data/experiments/example
 Severity is the chance that each row is hit, from 0 to 1. A gradual fault climbs from zero at the start of the month to its full severity at the end. The same seed always picks the same rows. An empty fault list makes a clean copy.
 
 Each copy has a `manifest.json` with every fault, its source, and how many rows it changed. The row numbers are in `affected_rows`, counted from 0 in the original file.
+
+## Detect bad data with rules
+The first detection layer checks the bronze tables with Great Expectations.
+```
+python -m pipeline.rules --data data/experiments/example
+```
+
+| Check | Raises an alert when |
+|---|---|
+| `schema` | A column is missing, renamed, or new |
+| `not_empty` | Too many values in a column are empty |
+| `unique` | Any row appears twice |
+| `range` | Too many values are outside the possible range, such as a trip over 200 miles |
+
+Most checks allow no bad rows. The exceptions are quirks of the clean data: five trip columns may be up to 6% empty, and 0.01% of distances, fares, and totals may be out of range. All limits are at the top of `src/pipeline/rules.py`.
+
+Rules cannot catch a wrong unit when the new values still look possible, such as miles changed to kilometers. They also miss a small rise in empty values within the 6% limit.
+
+Every detection layer adds to one Delta table, `alerts`, inside the data folder. Each row has the run, the time, the layer, the table and column, the check, what was measured, and the limit.
