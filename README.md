@@ -107,3 +107,39 @@ The zone table has no dates, so its total number of rows is compared instead, wi
 The limits come from comparing clean months. Between January and February 2024, the largest gap was 0.012 for trips and 0.118 for weather. To try other limits, copy `LIMITS` from `src/pipeline/statistical.py` into a JSON file and pass it with `--limits`.
 
 The baseline should be close in time to the data. With February 2024 as the baseline, clean data from December 2023 raises five alerts, because fares and weather really were different.
+
+## Detect bad data with an Isolation Forest
+The third layer sums up bronze as one row per hour, with features such as typical speed and the share of trips too cheap for their distance. A model learns normal hours from the clean baseline month, then raises an alert when over 5% of trip hours or 2% of weather hours look unusual.
+```
+python -m pipeline.forest --data data/baseline --train
+python -m pipeline.forest --data data/experiments/example
+```
+Training only uses clean data. Faults are added to copies of the baseline month to choose between settings, and each try is logged in MLflow. To see them:
+```
+mlflow ui --backend-store-uri sqlite:///data/mlflow/mlflow.db
+```
+The model cannot learn from anything that never changes in clean data, such as the share of empty fares. It can also overlook a fault that moves only one feature.
+
+## Compare the layers
+```
+python -m pipeline.compare
+```
+This adds one fault at a time to January 2024 and shows which layers raise an alert. It takes several minutes.
+
+| Fault | Rules | Statistical | Isolation Forest |
+|---|---|---|---|
+| None (clean data) | - | - | - |
+| 1% of fares empty | caught | - | - |
+| 1% of passenger counts empty | - | - | - |
+| 1% of trips duplicated | caught | - | - |
+| Trip column renamed | caught | - | - |
+| 1% of totals in cents | caught | - | caught |
+| 5% of distances in kilometers | - | - | caught |
+| 20% of distances in kilometers | - | caught | caught |
+| 20% of distances in kilometers, gradual | - | - | caught |
+| 10% of temperatures in Fahrenheit | caught | - | - |
+| 50% of temperatures in Fahrenheit | caught | caught | - |
+| 50% of wind speeds in mph | - | - | - |
+| 100% of wind speeds in mph | - | caught | - |
+
+Together the layers catch 10 of the 12 faults, and each one catches something the others miss. This is a first check with one seed, not the full experiment. January 2024 was also one of the clean months used to choose the limits.

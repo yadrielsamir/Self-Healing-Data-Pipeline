@@ -13,6 +13,7 @@ def get_spark(app_name="pipeline", master="local[*]"):
     builder = (
         SparkSession.builder.master(master)
         .appName(app_name)
+        .config("spark.driver.memory", "4g")  # the default 1g is too little
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config(
             "spark.sql.catalog.spark_catalog",
